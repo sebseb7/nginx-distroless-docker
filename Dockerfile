@@ -16,10 +16,13 @@ WORKDIR /build
 ARG NGINX_VERSION=1.31.9
 ARG NGINX_SHA256=a11c5eeee2e257f4478f0e649f84b0040787d277d2d3e5233952aa6b6dcb80ad
 
+COPY remove-server-name.patch /build/remove-server-name.patch
+
 RUN curl -fsSLO "https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz" \
  && echo "${NGINX_SHA256}  nginx-${NGINX_VERSION}.tar.gz" | sha256sum -c - \
  && tar -zxf "nginx-${NGINX_VERSION}.tar.gz" \
  && cd "nginx-${NGINX_VERSION}" \
+ && patch -p1 < /build/remove-server-name.patch \
  && ./configure \
       --with-http_ssl_module \
       --with-http_v2_module \
