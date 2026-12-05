@@ -2,8 +2,36 @@
 set -euo pipefail
 
 # -----------------------------------------------------------------------------
-# Configuration Variables (override via environment if needed)
+# Configuration Variables (override via environment or .env if needed)
 # -----------------------------------------------------------------------------
+BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Load local .env overrides if present (without overriding existing environment variables)
+if [ -f "$BASE_DIR/.env" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%$'\r'}"
+        line="${line#"${line%%[![:space:]]*}"}"
+        [[ -z "$line" || "$line" == \#* ]] && continue
+        line="${line#export }"
+        if [[ "$line" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+            key="${BASH_REMATCH[1]}"
+            val="${BASH_REMATCH[2]}"
+            val="${val%"${val##*[![:space:]]}"}"
+            if [[ "$val" =~ ^\"(.*)\"$ ]]; then
+                val="${BASH_REMATCH[1]}"
+            elif [[ "$val" =~ ^\'(.*)\'$ ]]; then
+                val="${BASH_REMATCH[1]}"
+            else
+                val="${val%%[[:space:]]#*}"
+                val="${val%"${val##*[![:space:]]}"}"
+            fi
+            if [ -z "${!key+x}" ]; then
+                printf -v "$key" '%s' "$val"
+            fi
+        fi
+    done < "$BASE_DIR/.env"
+fi
+
 CONTAINER_NAME="${CONTAINER_NAME:-nginx}"
 IMAGE_NAME="${IMAGE_NAME:-nginx:1.31.10-distroless}"
 NETWORK_MODE="${NETWORK_MODE:-host}" # "host" enables 127.0.0.1 proxy passes; set to "bridge" to use -p
@@ -11,13 +39,13 @@ HTTP_PORT="${HTTP_PORT:-80}"
 HTTPS_PORT="${HTTPS_PORT:-443}"
 
 # Host directory paths
-BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 NGINX_CONF="${NGINX_CONF:-$BASE_DIR/nginx.conf}"
 NGINX_CONF_D="${NGINX_CONF_D:-/home/ubuntu/nginx.conf.d}"
 LOGS_DIR="${LOGS_DIR:-$BASE_DIR/logs}"
 LETSENCRYPT_DIR="${LETSENCRYPT_DIR:-/home/ubuntu/letsencrypt}"
 SSL_CERTS_DIR="${SSL_CERTS_DIR:-/etc/letsencrypt}"
 WWW_ROOT_DIR="${WWW_ROOT_DIR:-/home/ubuntu/src}"
+ADDITIONAL_DIRS="${ADDITIONAL_DIRS:-}"
 
 # -----------------------------------------------------------------------------
 # Helper Functions
@@ -26,6 +54,42 @@ ensure_dirs() {
     mkdir -p "$LOGS_DIR"
     mkdir -p "$LETSENCRYPT_DIR"
     mkdir -p "$NGINX_CONF_D"
+}
+
+append_additional_dir_mounts() {
+    local -n _target_args="$1"
+    [ -z "${ADDITIONAL_DIRS}" ] && return 0
+
+    local IFS=','
+    local raw_entries=()
+    read -ra raw_entries <<< "${ADDITIONAL_DIRS}"
+
+    local entry host_dir rest container_dir mount_spec
+    for entry in "${raw_entries[@]}"; do
+        entry="${entry#"${entry%%[![:space:]]*}"}"
+        entry="${entry%"${entry##*[![:space:]]}"}"
+        [ -z "$entry" ] && continue
+
+        if [[ "$entry" == *:* ]]; then
+            host_dir="${entry%%:*}"
+            rest="${entry#*:}"
+            if [[ "$rest" == *:* ]]; then
+                container_dir="${rest%%:*}"
+                mount_spec="$entry"
+            else
+                container_dir="$rest"
+                mount_spec="${host_dir}:${container_dir}:ro"
+            fi
+        else
+            host_dir="$entry"
+            container_dir="$entry"
+            mount_spec="${host_dir}:${host_dir}:ro"
+        fi
+
+        if [ -n "$host_dir" ] && [ -n "$container_dir" ] && [ -d "$host_dir" ]; then
+            _target_args+=(-v "$mount_spec")
+        fi
+    done
 }
 
 ensure_certbot_hook() {
@@ -85,11 +149,14 @@ start_container() {
         DOCKER_ARGS+=(-v "${WWW_ROOT_DIR}:/home/ubuntu/src:ro")
     fi
 
+    # Mount additional directories if configured and present on host
+    append_additional_dir_mounts DOCKER_ARGS
+
     # Network configuration
     if [ "${NETWORK_MODE}" = "host" ]; then
         DOCKER_ARGS+=(--net=host)
     else
-        DOCKER_ARGS+=(-p "${HTTP_PORT}:80" -p "${HTTPS_PORT}:443")
+        DOCKER_ARGS+=(-p "${HTTP_PORT}:80" -p "${HTTPS_PORT}:443/tcp" -p "${HTTPS_PORT}:443/udp")
     fi
 
     DOCKER_ARGS+=("${IMAGE_NAME}")
@@ -120,6 +187,7 @@ test_config() {
         if [ -d "${WWW_ROOT_DIR}" ]; then
             TEST_ARGS+=(-v "${WWW_ROOT_DIR}:/home/ubuntu/src:ro")
         fi
+        append_additional_dir_mounts TEST_ARGS
         TEST_ARGS+=("${IMAGE_NAME}" -t)
         docker "${TEST_ARGS[@]}"
     fi

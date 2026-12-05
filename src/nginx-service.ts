@@ -246,6 +246,12 @@ export async function startContainer(
     dockerArgs.push('-v', `${config.wwwRootDir}:/home/ubuntu/src:ro`);
   }
 
+  for (const mount of config.additionalDirs) {
+    if (existsSync(mount.hostDir)) {
+      dockerArgs.push('-v', mount.mountSpec);
+    }
+  }
+
   if (config.networkMode === 'host') {
     dockerArgs.push('--net=host');
   } else {
@@ -321,6 +327,12 @@ export async function testConfig(
 
     if (existsSync(config.wwwRootDir)) {
       testArgs.push('-v', `${config.wwwRootDir}:/home/ubuntu/src:ro`);
+    }
+
+    for (const mount of config.additionalDirs) {
+      if (existsSync(mount.hostDir)) {
+        testArgs.push('-v', mount.mountSpec);
+      }
     }
 
     testArgs.push(config.imageName, '-t');

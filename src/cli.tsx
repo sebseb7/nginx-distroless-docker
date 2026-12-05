@@ -36,9 +36,10 @@ function printUsage(): void {
       `  ${chalk.green('install-hook')}       Ensure Certbot renewal deploy hook is installed`,
       `  ${chalk.green('cert <domains...>')}  Request Let's Encrypt certificate via webroot`,
       '',
-      chalk.bold('Environment Overrides:'),
+      chalk.bold('Environment Overrides (via env or .env):'),
       `  CONTAINER_NAME, IMAGE_NAME, NETWORK_MODE, HTTP_PORT, HTTPS_PORT,`,
-      `  NGINX_CONF, NGINX_CONF_D, LOGS_DIR, LETSENCRYPT_DIR, SSL_CERTS_DIR, WWW_ROOT_DIR`,
+      `  NGINX_CONF, NGINX_CONF_D, LOGS_DIR, LETSENCRYPT_DIR, SSL_CERTS_DIR,`,
+      `  WWW_ROOT_DIR, ADDITIONAL_DIRS`,
     ].join('\n')
   );
 }

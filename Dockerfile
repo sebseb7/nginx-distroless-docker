@@ -1,5 +1,5 @@
 # Stage 1: Build Nginx 1.31.10 with specified configure flags
-FROM debian:12-slim AS builder
+FROM debian:13-slim AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
@@ -26,6 +26,7 @@ RUN curl -fsSLO "https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz" \
  && ./configure \
       --with-http_ssl_module \
       --with-http_v2_module \
+      --with-http_v3_module \
       --with-http_gzip_static_module \
       --without-http_ssi_module \
       --without-http_userid_module \
@@ -52,13 +53,13 @@ RUN curl -fsSLO "https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz" \
  && make -j$(nproc) \
  && make install
 
-# Resolve and collect runtime shared library dependencies
+# Resolve and collect runtime shared library dependencies (normalize usrmerge paths for Debian 13)
 RUN mkdir -p /build/libs \
  && for lib in $(ldd /usr/local/nginx/sbin/nginx | awk '{if ($3 ~ /^\//) print $3; else if ($1 ~ /^\//) print $1}'); do \
       if [ -f "$lib" ]; then \
-        dir=$(dirname "$lib"); \
+        dir=$(readlink -f "$(dirname "$lib")"); \
         mkdir -p "/build/libs$dir"; \
-        cp -L "$lib" "/build/libs$dir/"; \
+        cp -L "$lib" "/build/libs$dir/$(basename "$lib")"; \
       fi; \
     done
 
@@ -79,7 +80,7 @@ RUN mkdir -p /usr/local/nginx/logs \
                        /home/ubuntu
 
 # Stage 2: Minimal Readonly Distroless Image
-FROM gcr.io/distroless/base-debian12:latest
+FROM gcr.io/distroless/base-debian13:latest
 
 # Copy minimal account entries
 COPY --from=builder /build/etc/passwd /etc/passwd
@@ -99,7 +100,7 @@ COPY nginx.conf /usr/local/nginx/conf/nginx.conf
 
 WORKDIR /usr/local/nginx
 
-EXPOSE 80 443
+EXPOSE 80 443/tcp 443/udp
 
 STOPSIGNAL SIGQUIT
 
