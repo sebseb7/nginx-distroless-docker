@@ -33,7 +33,7 @@ if [ -f "$BASE_DIR/.env" ]; then
 fi
 
 CONTAINER_NAME="${CONTAINER_NAME:-nginx}"
-IMAGE_NAME="${IMAGE_NAME:-nginx:1.31.10-distroless}"
+IMAGE_NAME="${IMAGE_NAME:-nginx:1.31.11-distroless}"
 NETWORK_MODE="${NETWORK_MODE:-host}" # "host" enables 127.0.0.1 proxy passes; set to "bridge" to use -p
 HTTP_PORT="${HTTP_PORT:-80}"
 HTTPS_PORT="${HTTPS_PORT:-443}"

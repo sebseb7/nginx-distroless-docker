@@ -1,4 +1,4 @@
-# Stage 1: Build Nginx 1.31.10 with specified configure flags
+# Stage 1: Build Nginx 1.31.11 with specified configure flags
 FROM debian:13-slim AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -13,8 +13,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /build
 
-ARG NGINX_VERSION=1.31.10
-ARG NGINX_SHA256=a9b690957fca84abdae8a9b52d66b1bb459282d7f01fe4b94b498ed8e977bdb3
+ARG NGINX_VERSION=1.31.11
+ARG NGINX_SHA256=70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e
 
 COPY remove-server-name.patch /build/remove-server-name.patch
 

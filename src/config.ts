@@ -113,7 +113,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): NginxConfig {
 
   return {
     containerName: get('CONTAINER_NAME') ?? 'nginx',
-    imageName: get('IMAGE_NAME') ?? 'nginx:1.31.10-distroless',
+    imageName: get('IMAGE_NAME') ?? 'nginx:1.31.11-distroless',
     networkMode: get('NETWORK_MODE') ?? 'host',
     httpPort: get('HTTP_PORT') ?? '80',
     httpsPort: get('HTTPS_PORT') ?? '443',
